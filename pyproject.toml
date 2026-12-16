@@ -1,0 +1,104 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "question-validator"
+version = "2.0.0"
+description = "Strict question-count validation and LLM-powered interview orchestration."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "AI Interview System" }]
+keywords = ["interview", "llm", "validation", "assessment", "openai"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# The core validator and the LLM client are intentionally dependency-free:
+# the client speaks the OpenAI-compatible HTTP API with the standard library.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "build>=1.2",
+    "mypy>=1.11",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "twine>=5.0",
+]
+
+[project.scripts]
+question-validator = "question_validator.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/amanchauhan911/question-and-validator-module"
+Issues = "https://github.com/amanchauhan911/question-and-validator-module/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["question_validator"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "question_validator",
+    "tests",
+    "README.md",
+    "AUDIT.md",
+    "CHANGELOG.md",
+    "INTEGRATION_GUIDE.md",
+    "examples.py",
+    "pyproject.toml",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "live: calls a real LLM provider; requires credentials and is skipped by default",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["question_validator"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@overload",
+    "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["question_validator"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["question_validator"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+strict_equality = true
