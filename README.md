@@ -1,319 +1,326 @@
 # Question Count & Validation System
 
-A robust Python module for AI interview systems that enforces strict question count validation. Ensures exactly 5 questions are asked during every interview session - no more, no less.
+[![CI](https://github.com/amanchauhan911/question-and-validator-module/actions/workflows/ci.yml/badge.svg)](https://github.com/amanchauhan911/question-and-validator-module/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org/)
+[![License: TBD](https://img.shields.io/badge/license-TBD-lightgrey)](#license)
 
-## 📋 Features
+A Python package that guarantees an AI interview asks **exactly 5 questions**
+(no more, no fewer) and can generate, run and evaluate those questions with any
+OpenAI-compatible LLM.
 
-- **Strict Validation**: Enforces exactly 5 questions per interview session
-- **Error Prevention**: Raises exceptions when attempting to exceed or under-deliver on question count
-- **Session Management**: Track questions, responses, and interview state
-- **Metadata Support**: Attach custom metadata to questions (categories, difficulty, etc.)
-- **Complete Audit Trail**: Full session history with timestamps
-- **Easy Integration**: Simple API designed for seamless integration into existing systems
+- **Strict by construction** — question count, response integrity and
+  finalization are validated, not assumed.
+- **LLM-capable** — one zero-dependency HTTP client for OpenAI, Groq,
+  OpenRouter, Ollama, vLLM, LM Studio and other compatible endpoints.
+- **Testable offline** — a deterministic mock model powers tests, demos and CI;
+  no API key required to run the pipeline.
+- **Typed and linted** — mypy + Ruff clean, 85% coverage gate in CI.
 
-## 🚀 Quick Start
+See [`AUDIT.md`](AUDIT.md) for the full validation report and [`CHANGELOG.md`](CHANGELOG.md)
+for the 2.0 changes.
 
-### Basic Usage
+---
+
+## Installation
+
+```bash
+python -m pip install -e ".[dev]"   # development (tests, lint, mypy, build)
+python -m pip install .             # runtime only
+```
+
+Requires Python 3.10+. The runtime has **no third-party dependencies**.
+
+---
+
+## Quick start (validation only)
 
 ```python
 from question_validator import QuestionValidator
 
-# Create a validator instance
-validator = QuestionValidator()
+validator = QuestionValidator()  # exactly 5 questions
 
-# Add questions
-questions = [
+for question in [
     "Tell me about yourself.",
     "What are your greatest strengths?",
     "Describe a challenging project.",
     "Where do you see yourself in 5 years?",
-    "Why should we hire you?"
-]
-
-for question in questions:
+    "Why should we hire you?",
+]:
     result = validator.add_question(question)
-    print(f"Question {result['question_number']}: {result['remaining']} remaining")
+    print(result["question_number"], "remaining:", result["remaining"])
 
-# Check if interview is complete
-if validator.is_complete():
-    print("Interview complete!")
+print(validator.get_session_summary()["validation_status"])  # valid
 ```
 
-### Using Interview Manager (Recommended)
+The sixth question raises `InterviewCompleteError`:
 
 ```python
-from question_validator import create_interview_session
-
-# Create an interview session
-interview = create_interview_session()
-
-# Ask questions and record responses
-interview.ask_question("Tell me about yourself.")
-interview.record_response("I'm a software engineer...")
-
-# Check status
-status = interview.get_status()
-print(f"Questions asked: {status['questions_asked']}/5")
-print(f"Can continue: {status['can_continue']}")
-
-# Finalize when complete (requires exactly 5 questions)
-if not interview.must_continue():
-    results = interview.finalize_interview()
-```
-
-## 📚 API Reference
-
-### QuestionValidator
-
-Main validation class that enforces question count rules.
-
-#### Methods
-
-- **`add_question(question: str, metadata: dict = None)`**
-  - Add a question to the session
-  - Raises `QuestionValidationError` if limit exceeded or question is empty
-  - Returns: `dict` with success status, question number, remaining count
-
-- **`can_ask_question() -> bool`**
-  - Check if more questions can be added
-  - Returns: `True` if count < 5, `False` otherwise
-
-- **`get_remaining_questions() -> int`**
-  - Get number of questions remaining
-  - Returns: Integer from 0 to 5
-
-- **`get_questions_asked() -> int`**
-  - Get number of questions already asked
-  - Returns: Integer from 0 to 5
-
-- **`is_complete() -> bool`**
-  - Check if interview is complete (exactly 5 questions)
-  - Returns: `True` if complete, `False` otherwise
-
-- **`validate_session() -> ValidationStatus`**
-  - Validate current session
-  - Returns: `VALID`, `INVALID_TOO_FEW`, or `INVALID_TOO_MANY`
-
-- **`get_session_summary() -> dict`**
-  - Get complete session information
-  - Returns: Dictionary with all session details
-
-- **`reset_session()`**
-  - Reset validator to start new interview
-  - Generates new session ID
-
-### InterviewManager
-
-High-level manager for conducting interviews.
-
-#### Methods
-
-- **`ask_question(question: str, metadata: dict = None) -> dict`**
-  - Ask a question with validation
-  - Returns: Question info and session status
-
-- **`record_response(response: str, question_number: int = None)`**
-  - Record candidate's response to a question
-
-- **`can_continue() -> bool`**
-  - Check if interview can continue
-
-- **`must_continue() -> bool`**
-  - Check if interview must continue (incomplete)
-
-- **`finalize_interview() -> dict`**
-  - Finalize and get complete results
-  - Raises error if not exactly 5 questions
-
-- **`get_status() -> dict`**
-  - Get current interview status
-
-### Utility Functions
-
-- **`create_interview_session(session_id: str = None) -> InterviewManager`**
-  - Factory function to create new interview session
-
-- **`validate_question_count(questions: list) -> dict`**
-  - Standalone validation for question lists
-  - Returns validation results
-
-## 🛡️ Error Handling
-
-The module raises `QuestionValidationError` in these scenarios:
-
-1. **Too many questions**: Attempting to add more than 5 questions
-2. **Empty question**: Trying to add blank or whitespace-only question
-3. **Interview complete**: Adding questions after reaching limit
-4. **Incomplete finalization**: Finalizing before 5 questions asked
-
-### Example Error Handling
-
-```python
-from question_validator import QuestionValidator, QuestionValidationError
-
-validator = QuestionValidator()
+from question_validator import InterviewCompleteError
 
 try:
-    # Add questions
-    for i in range(6):  # Intentionally trying to add 6
-        validator.add_question(f"Question {i+1}")
-except QuestionValidationError as e:
-    print(f"Validation error: {e}")
-    # Handle the error appropriately
+    validator.add_question("Question 6?")
+except InterviewCompleteError as exc:
+    print(exc)  # Interview already complete...
 ```
 
-## 🔧 Integration Example
+### Full interview with responses
 
 ```python
 from question_validator import InterviewManager
 
-class AIInterviewSystem:
-    def __init__(self):
-        self.interview = InterviewManager()
-    
-    def conduct_interview(self, candidate_id):
-        questions = self.get_questions_for_candidate(candidate_id)
-        
-        for question in questions:
-            # Check if we can ask more questions
-            if not self.interview.can_continue():
-                break
-            
-            # Ask the question
-            self.interview.ask_question(question['text'], question['metadata'])
-            
-            # Get response from candidate (your implementation)
-            response = self.get_candidate_response()
-            
-            # Record response
-            self.interview.record_response(response)
-        
-        # Validate completion
-        if self.interview.validator.is_complete():
-            return self.interview.finalize_interview()
-        else:
-            remaining = self.interview.validator.get_remaining_questions()
-            raise Exception(f"Interview incomplete: {remaining} questions remaining")
+interview = InterviewManager()
+
+interview.ask_question("Tell me about yourself.")
+interview.record_response("I am a backend engineer...")  # no orphan answers
+
+print(interview.get_status())
+final = interview.finalize_interview()  # requires exactly 5 questions
+print(final["transcript"])
 ```
 
-## 📊 Session Data Structure
-
-The session summary includes:
-
-```python
-{
-    "session_id": "interview_20260406_123456_789",
-    "required_questions": 5,
-    "questions_asked": 5,
-    "questions_remaining": 0,
-    "is_complete": True,
-    "validation_status": "valid",
-    "is_valid": True,
-    "start_time": "2026-04-06T12:34:56.789",
-    "questions": [
-        {
-            "question_number": 1,
-            "question_text": "Tell me about yourself.",
-            "timestamp": "2026-04-06T12:35:00.123",
-            "metadata": {"category": "introduction"}
-        },
-        # ... more questions
-    ]
-}
-```
-
-## ✅ Validation Statuses
-
-- **`VALID`**: Exactly 5 questions asked
-- **`INVALID_TOO_FEW`**: Less than 5 questions
-- **`INVALID_TOO_MANY`**: More than 5 questions (shouldn't happen with proper usage)
-- **`INVALID_ALREADY_COMPLETE`**: Attempting to add after completion
-
-## 🧪 Testing
-
-Run the comprehensive test suite:
-
-```bash
-python test_question_validator.py
-```
-
-Run examples to see the module in action:
-
-```bash
-python examples.py
-```
-
-## 📝 Requirements
-
-- Python 3.6+
-- No external dependencies (uses only standard library)
-
-## 🎯 Use Cases
-
-1. **AI Interview Platforms**: Ensure consistent interview length
-2. **Assessment Systems**: Standardize evaluation process
-3. **Chatbot Workflows**: Control conversation flow
-4. **Survey Systems**: Enforce question count limits
-5. **Quality Assurance**: Validate interview completeness
-
-## 🔒 Thread Safety
-
-**Note**: This module is NOT thread-safe by default. If you need concurrent access:
-
-```python
-import threading
-
-class ThreadSafeValidator:
-    def __init__(self):
-        self.validator = QuestionValidator()
-        self.lock = threading.Lock()
-    
-    def add_question(self, question):
-        with self.lock:
-            return self.validator.add_question(question)
-```
-
-## 📈 Best Practices
-
-1. **Always use try-except** when adding questions
-2. **Check `can_continue()`** before asking next question
-3. **Validate completion** before finalizing interview
-4. **Store session_id** for audit trails
-5. **Add metadata** for better analytics
-6. **Use InterviewManager** for complete workflow
-
-## 🤝 Contributing
-
-When extending this module:
-
-1. Maintain the strict 5-question limit
-2. Add comprehensive tests for new features
-3. Update documentation
-4. Follow existing code style
-
-## 📄 License
-
-This module is part of the AI Interview System project.
-
-## 🐛 Troubleshooting
-
-### "Interview already complete" error
-- Check if you've already added 5 questions
-- Use `is_complete()` to verify status before adding
-
-### "Question cannot be empty" error
-- Ensure question text is not blank
-- Strip whitespace before passing
-
-### "Cannot finalize incomplete interview" error
-- Verify exactly 5 questions have been asked
-- Use `get_status()` to check current count
-
-## 📞 Support
-
-For issues or questions, please refer to the examples and test files included in this package.
+Need a different length? Pass `required_questions=3`; the default remains 5.
 
 ---
 
-**Version**: 1.0.0  
-**Last Updated**: April 6, 2026
+## Connecting to an LLM
+
+### Why OpenAI-compatible?
+
+Nearly every provider now exposes `POST {base_url}/chat/completions` with the
+same request/response shape. One small client therefore covers hosted and local
+models without locking you into an SDK or adding runtime dependencies.
+
+### Supported providers
+
+| `LLM_PROVIDER` | Default model | API key | Notes |
+| --- | --- | --- | --- |
+| `openai` | `gpt-4o-mini` | `LLM_API_KEY` | Recommended default: cheap, reliable JSON |
+| `groq` | `llama-3.3-70b-versatile` | `LLM_API_KEY` | Very low latency |
+| `openrouter` | `openai/gpt-4o-mini` | `LLM_API_KEY` | One key, many models |
+| `ollama` | `llama3.1:8b` | none | Local, private, free |
+| `custom` | — | optional | vLLM, LM Studio, Azure gateway... |
+| `mock` | `mock-1` | none | Deterministic offline demo/tests |
+
+### Which model should I use?
+
+| Situation | Recommendation | Why |
+| --- | --- | --- |
+| First integration / CI demo | `mock` | Free, deterministic, no network |
+| Local development / privacy | Ollama `llama3.1:8b` or `qwen2.5:7b` | Runs on a laptop, no data leaves the machine |
+| Production default | OpenAI `gpt-4o-mini` | Good JSON reliability at low cost |
+| Latency-sensitive UI | Groq `llama-3.3-70b-versatile` | Fastest token throughput |
+| Highest evaluation quality | OpenAI `gpt-4.1` / `gpt-4o` | Better judgement on nuanced answers |
+| Model shopping | OpenRouter | Switch models without new credentials |
+
+Model names change; the code accepts any name your endpoint supports via
+`LLM_MODEL`.
+
+### Configuration
+
+```bash
+export LLM_PROVIDER=openai
+export LLM_MODEL=gpt-4o-mini
+export LLM_API_KEY=sk-...
+# optional: LLM_BASE_URL, LLM_TIMEOUT, LLM_MAX_RETRIES, LLM_TEMPERATURE, LLM_MAX_TOKENS
+```
+
+`OPENAI_API_KEY`, `GROQ_API_KEY` and `OPENROUTER_API_KEY` are accepted as
+provider-specific fallbacks when `LLM_API_KEY` is not set.
+
+`.env.example` documents every variable. The library reads the real
+environment; it does not parse `.env` files itself.
+
+### Python usage
+
+```python
+from question_validator import LLMInterviewer
+from question_validator.llm import LLMConfig, build_client
+
+config = LLMConfig.from_env()
+interviewer = LLMInterviewer(
+    build_client(config),
+    role="Backend Software Engineer",
+    skills=["Python", "APIs", "PostgreSQL"],
+)
+
+result = interviewer.run(lambda question: input(f"\n{question}\n> "))
+
+print(result["interview"]["session_summary"]["validation_status"])  # valid
+print(result["evaluation"]["overall_score"])
+```
+
+`run()` generates exactly N questions, asks them through the validator, records
+answers, finalizes the session and asks the model for a structured evaluation.
+
+### CLI
+
+```bash
+# Offline demo, no credentials
+question-validator --provider mock --no-interactive
+
+# Human-readable interactive interview
+LLM_API_KEY=sk-... question-validator --provider openai --role "Data Engineer"
+
+# Machine-readable output for automation
+LLM_API_KEY=sk-... question-validator --provider openai --json > report.json
+
+# Local model
+question-validator --provider ollama --model llama3.1:8b --interactive
+```
+
+Other flags: `--questions`, `--difficulty`, `--skills`, `--answers file.json`,
+`--output report.json`, `--strict`, `--verbose`. Run
+`question-validator --help` for the full list.
+
+### Failure behaviour
+
+Question generation and evaluation are resilient by default:
+
+- Malformed JSON, timeouts or provider errors fall back to the built-in question
+  bank / a neutral evaluation, with a warning.
+- `--strict` (or `strict=True`) disables fallbacks so failures surface.
+- Missing credentials fail fast with a configuration error instead of an
+  obscure HTTP error.
+
+### Raw client
+
+```python
+from question_validator.llm import ChatMessage, OpenAICompatibleClient
+
+client = OpenAICompatibleClient(
+    model="gpt-4o-mini",
+    api_key="sk-...",
+    base_url="https://api.openai.com/v1",
+)
+response = client.complete(
+    [ChatMessage(role="user", content="Say hello")],
+    temperature=0.2,
+    max_tokens=32,
+)
+print(response.content, response.usage.total_tokens)
+```
+
+The client handles timeouts, exponential backoff for 429/5xx/network errors and
+maps failures to `LLMAuthenticationError`, `LLMRateLimitError`,
+`LLMTimeoutError`, `LLMConnectionError` and `LLMResponseError`.
+
+---
+
+## Guarantees
+
+1. Exactly `required_questions` (default 5) questions can be added.
+2. Blank questions are rejected.
+3. Answers require an existing question and are accepted at most once.
+4. `finalize_interview()` fails unless the count is exact.
+5. A session summary always states `validation_status` and `is_valid`.
+6. Concurrent `add_question` calls cannot exceed the limit.
+
+Session data is in memory. Persist it yourself for long-running services (see
+`INTEGRATION_GUIDE.md`).
+
+---
+
+## API overview
+
+| Symbol | Purpose |
+| --- | --- |
+| `QuestionValidator` | Count/limit enforcement for one session |
+| `InterviewManager` | Questions + responses + finalization |
+| `LLMInterviewer` | LLM generation, orchestration and evaluation |
+| `create_interview_session()` | Manager factory |
+| `validate_question_count()` | Validate a plain list of questions |
+| `ValidationStatus` | `valid`, `invalid_too_few`, `invalid_too_many` |
+| `QuestionValidationError` | Base error; specific subclasses listed below |
+| `llm.LLMConfig` / `llm.build_client()` | Provider configuration and factory |
+| `llm.MockLLMClient` | Deterministic offline model |
+
+Errors: `EmptyQuestionError`, `InterviewCompleteError`, `InvalidResponseError`,
+`DuplicateResponseError`.
+
+---
+
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push, pull request, manual dispatch and
+weekly schedule:
+
+1. **Lint & type-check** — Ruff, Ruff format check, mypy.
+2. **Tests matrix** — Python 3.10, 3.11, 3.12, 3.13, 3.14, coverage gate 85%.
+3. **Offline examples + CLI smoke test** — proves the app works without keys.
+4. **Build** — sdist/wheel, `twine check`, clean-venv wheel install check.
+5. **Live LLM** (manual/scheduled) — calls a real model if configured.
+6. **Aggregate gate** — one required check for branch protection.
+
+`.github/workflows/publish.yml` publishes to PyPI on `v*` tags using OIDC
+Trusted Publishing (no long-lived token).
+
+### Enable the live model test
+
+1. Repository **Settings → Environments → New environment**: `live-llm`.
+2. Add secret `LLM_API_KEY`.
+3. Add variables `LLM_PROVIDER` (e.g. `openai`) and `LLM_MODEL`
+   (e.g. `gpt-4o-mini`).
+4. **Actions → CI → Run workflow**, or wait for the weekly run.
+
+Without the secret the live tests skip, so forks and PRs stay green.
+
+---
+
+## Development
+
+```bash
+make install     # editable install with dev extras
+make check       # lint + format check + mypy + tests
+make coverage    # HTML coverage report
+make examples    # offline runnable examples
+make build       # sdist + wheel + twine check
+```
+
+Project layout:
+
+```text
+question_validator/
+├── models.py          # enums, records, errors
+├── validator.py       # strict question-count tracking
+├── manager.py         # responses + finalization
+├── interviewer.py     # LLM orchestration and evaluation
+├── prompts.py         # prompt templates
+├── question_bank.py   # offline fallback bank
+├── cli.py             # command-line interface
+└── llm/
+    ├── base.py            # protocol, messages, errors
+    ├── config.py          # env config + provider presets
+    ├── openai_compatible.py
+    ├── mock.py
+    └── parsing.py
+tests/                 # 135 offline tests + 2 live smoke tests
+.github/workflows/     # ci.yml, publish.yml
+```
+
+---
+
+## Migrating from 1.x
+
+Existing imports keep working. Behavioural changes:
+
+- `record_response()` now validates and returns the record instead of `None`.
+- `ValidationStatus.INVALID_ALREADY_COMPLETE` was removed (it was unreachable).
+- `finalize_interview()` includes a `transcript` key.
+- Timestamps are UTC (`+00:00`).
+- The module is now a package; install it with `pip install -e .` instead of
+  copying `question_validator.py`.
+
+---
+
+## Security
+
+- Never commit API keys; CI uses secrets and OIDC.
+- Question and answer text is sent to the configured provider. Do not send data
+  you are not allowed to share.
+- Add moderation/PII redaction before using this in public-facing deployments.
+- Run untrusted deployments with a scoped, rate-limited API key.
+
+## License
+
+No license has been chosen yet; add one before distributing or publishing the
+package.

@@ -1,260 +1,200 @@
-"""
-Example Usage and Tests for Question Count & Validation System
-===============================================================
-This file demonstrates how to use the question_validator module
-in your AI interview system.
+"""Runnable examples for the question validator and LLM interviewer.
+
+All examples run fully offline using the deterministic mock model::
+
+    python examples.py
+
+To use a real model, set the environment variables shown at the end of the
+output and pass a real client to :class:`LLMInterviewer`.
 """
 
+from __future__ import annotations
+
 from question_validator import (
-    QuestionValidator,
-    InterviewManager,
+    LLMInterviewer,
     QuestionValidationError,
+    QuestionValidator,
     create_interview_session,
-    validate_question_count
+    validate_question_count,
+)
+from question_validator.llm import MockLLMClient
+
+SAMPLE_ANSWERS = (
+    "I have five years of backend experience, mostly in Python and PostgreSQL.",
+    "I led a migration that cut deployment time from forty minutes to six.",
+    "I reproduce first, inspect metrics and logs, then test one hypothesis at a time.",
+    "I shared the data behind my concern and proposed a small measurable experiment.",
+    "I prioritise by impact and risk, and communicate trade-offs early.",
 )
 
 
-def example_basic_usage():
-    """Example 1: Basic usage with QuestionValidator"""
-    print("=" * 60)
-    print("EXAMPLE 1: Basic QuestionValidator Usage")
-    print("=" * 60)
-    
+def example_basic_usage() -> None:
+    """Example 1: add exactly five questions with the validator."""
+    print("=" * 70)
+    print("EXAMPLE 1: Basic QuestionValidator usage")
+    print("=" * 70)
+
     validator = QuestionValidator()
-    
     questions = [
         "Tell me about yourself.",
         "What are your greatest strengths?",
         "Describe a challenging project you worked on.",
         "Where do you see yourself in 5 years?",
-        "Why should we hire you?"
-        "What is your name?"
+        "Why should we hire you?",
     ]
-    
-    for i, question in enumerate(questions, 1):
-        print(f"\nAsking question {i}...")
+
+    for index, question in enumerate(questions, 1):
         result = validator.add_question(question)
-        print(f"  ✓ Question added: {result['question_number']}")
-        print(f"  Remaining: {result['remaining']}")
-        print(f"  Complete: {result['is_complete']}")
-    
-    print("\n" + "-" * 60)
-    print("Session Summary:")
+        print(f"  Q{index} added | remaining={result['remaining']}")
+
     summary = validator.get_session_summary()
-    print(f"  Session ID: {summary['session_id']}")
-    print(f"  Questions Asked: {summary['questions_asked']}/{summary['required_questions']}")
-    print(f"  Status: {summary['validation_status']}")
-    print(f"  Valid: {summary['is_valid']}")
+    print(f"\n  Session:    {summary['session_id']}")
+    print(f"  Questions:  {summary['questions_asked']}/{summary['required_questions']}")
+    print(f"  Validation: {summary['validation_status']}")
 
 
-def example_too_many_questions():
-    """Example 2: Attempting to add more than 5 questions"""
-    print("\n" + "=" * 60)
-    print("EXAMPLE 2: Attempting Too Many Questions")
-    print("=" * 60)
-    
+def example_too_many_questions() -> None:
+    """Example 2: a sixth question is rejected."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 2: Attempting too many questions")
+    print("=" * 70)
+
     validator = QuestionValidator()
-    
-    questions = [
-        "Question 1",
-        "Question 2",
-        "Question 3",
-        "Question 4",
-        "Question 5",
-        "Question 6"  # This should fail
-    ]
-    
-    for i, question in enumerate(questions, 1):
+    for number in range(1, 7):
         try:
-            result = validator.add_question(question)
-            print(f"✓ Question {i} added successfully")
-        except QuestionValidationError as e:
-            print(f"✗ Question {i} REJECTED: {e}")
+            validator.add_question(f"Question {number}")
+            print(f"  Q{number} added")
+        except QuestionValidationError as exc:
+            print(f"  Q{number} rejected: {exc}")
 
 
-def example_interview_manager():
-    """Example 3: Using InterviewManager for complete workflow"""
-    print("\n" + "=" * 60)
-    print("EXAMPLE 3: Complete Interview Workflow with InterviewManager")
-    print("=" * 60)
-    
-    # Create interview session
+def example_interview_manager() -> None:
+    """Example 3: the full interview workflow with responses."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 3: InterviewManager workflow")
+    print("=" * 70)
+
     interview = create_interview_session()
-    
     questions = [
-        ("Tell me about yourself.", {"category": "introduction", "difficulty": "easy"}),
-        ("What programming languages are you proficient in?", {"category": "technical", "difficulty": "medium"}),
-        ("Explain OOP principles.", {"category": "technical", "difficulty": "medium"}),
-        ("Describe your ideal work environment.", {"category": "cultural_fit", "difficulty": "easy"}),
-        ("What are your salary expectations?", {"category": "closing", "difficulty": "easy"}),
+        ("Tell me about yourself.", {"category": "introduction"}),
+        ("Which languages are you fluent in?", {"category": "technical"}),
+        ("Explain a design decision you regret.", {"category": "technical"}),
+        ("Describe your ideal team.", {"category": "culture"}),
+        ("What are your salary expectations?", {"category": "closing"}),
     ]
-    
-    responses = [
-        "I'm a software engineer with 5 years of experience...",
-        "I'm proficient in Python, Java, and JavaScript...",
-        "OOP stands for Object-Oriented Programming...",
-        "I thrive in collaborative environments...",
-        "I'm looking for a competitive salary in the range of..."
-    ]
-    
-    # Conduct interview
-    for idx, (question, metadata) in enumerate(questions):
-        print(f"\n--- Question {idx + 1} ---")
-        
-        # Check if we can continue
+
+    for index, (question, metadata) in enumerate(questions):
         if not interview.can_continue():
-            print("Cannot ask more questions - limit reached!")
+            print("  Limit reached; stopping.")
             break
-        
-        # Ask question
         result = interview.ask_question(question, metadata)
-        print(f"Asked: {question}")
-        print(f"Remaining: {result['remaining']}")
-        
-        # Record response
-        interview.record_response(responses[idx])
-        print(f"Response recorded: {responses[idx][:50]}...")
-    
-    # Check status
-    print("\n" + "-" * 60)
+        interview.record_response(SAMPLE_ANSWERS[index])
+        print(f"  Q{result['question_number']} asked | remaining={result['remaining']}")
+
     status = interview.get_status()
-    print(f"Interview Status:")
-    print(f"  Complete: {status['is_complete']}")
-    print(f"  Can Continue: {status['can_continue']}")
-    print(f"  Must Continue: {status['must_continue']}")
-    
-    # Finalize
-    if not interview.must_continue():
-        print("\n" + "-" * 60)
-        print("Finalizing interview...")
-        final_results = interview.finalize_interview()
-        print(f"✓ Interview finalized successfully!")
-        print(f"  Session: {final_results['session_summary']['session_id']}")
-        print(f"  Status: {final_results['completion_status']}")
+    print(f"\n  Complete: {status['is_complete']} | Responses: {status['responses_recorded']}")
+
+    final = interview.finalize_interview()
+    print(f"  Finalized: {final['completion_status']}")
+    print(f"  Transcript entries: {len(final['transcript'])}")
 
 
-def example_validation_checks():
-    """Example 4: Using validation functions"""
-    print("\n" + "=" * 60)
-    print("EXAMPLE 4: Standalone Validation Functions")
-    print("=" * 60)
-    
-    # Test valid question list
-    valid_questions = [f"Question {i}" for i in range(1, 6)]
-    result = validate_question_count(valid_questions)
-    print(f"\nValidating 5 questions:")
-    print(f"  Valid: {result['valid']}")
-    print(f"  Count: {result['questions_count']}/{result['required_count']}")
-    
-    # Test invalid question list (too few)
-    invalid_questions = [f"Question {i}" for i in range(1, 4)]
-    result = validate_question_count(invalid_questions)
-    print(f"\nValidating 3 questions:")
-    print(f"  Valid: {result['valid']}")
-    print(f"  Count: {result['questions_count']}/{result['required_count']}")
+def example_validation_checks() -> None:
+    """Example 4: validate plain question lists."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 4: Standalone validation")
+    print("=" * 70)
+
+    for count in (3, 5, 7):
+        questions = [f"Question {number}" for number in range(1, count + 1)]
+        result = validate_question_count(questions)
+        print(f"  {count} questions -> valid={result['valid']} status={result['status']}")
 
 
-def example_error_handling():
-    """Example 5: Proper error handling"""
-    print("\n" + "=" * 60)
-    print("EXAMPLE 5: Error Handling Best Practices")
-    print("=" * 60)
-    
+def example_error_handling() -> None:
+    """Example 5: handle validation errors deliberately."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 5: Error handling")
+    print("=" * 70)
+
     validator = QuestionValidator()
-    
-    # Add 5 questions successfully
-    for i in range(1, 6):
-        validator.add_question(f"Question {i}")
-    
-    print(f"✓ Successfully added 5 questions")
-    print(f"  Is complete: {validator.is_complete()}")
-    
-    # Try to add another question
-    print("\nAttempting to add 6th question...")
-    try:
-        validator.add_question("Extra question")
-        print("✗ Should have raised an error!")
-    except QuestionValidationError as e:
-        print(f"✓ Correctly caught error: {e}")
-    
-    # Try to add empty question
-    print("\nAttempting to add empty question...")
-    validator.reset_session()
-    try:
-        validator.add_question("")
-        print("✗ Should have raised an error!")
-    except QuestionValidationError as e:
-        print(f"✓ Correctly caught error: {e}")
+    for number in range(1, 6):
+        validator.add_question(f"Question {number}")
+
+    for label, attempt in (
+        ("sixth question", lambda: validator.add_question("Extra question")),
+        ("empty question", lambda: QuestionValidator().add_question("   ")),
+    ):
+        try:
+            attempt()
+        except QuestionValidationError as exc:
+            print(f"  {label}: {exc}")
 
 
-def example_real_world_integration():
-    """Example 6: Real-world integration pattern"""
-    print("\n" + "=" * 60)
-    print("EXAMPLE 6: Real-World Integration Pattern")
-    print("=" * 60)
-    
-    # Simulate AI-powered interview system
-    class AIInterviewSystem:
-        def __init__(self):
-            self.interview = create_interview_session()
-            self.question_bank = [
-                "Tell me about yourself.",
-                "What are your technical skills?",
-                "Describe a challenging problem you solved.",
-                "How do you handle team conflicts?",
-                "What are your career goals?"
-            ]
-        
-        def conduct_interview(self):
-            print("Starting AI Interview System...")
-            print(f"Session ID: {self.interview.validator.session_id}\n")
-            
-            for question in self.question_bank:
-                # Pre-check validation
-                if not self.interview.can_continue():
-                    print("Interview complete - no more questions allowed")
-                    break
-                
-                # Ask question
-                print(f"Q{self.interview.validator.get_questions_asked() + 1}: {question}")
-                self.interview.ask_question(question)
-                
-                # Simulate getting response (in real system, this would come from user)
-                response = f"Sample response to: {question[:30]}..."
-                self.interview.record_response(response)
-                print(f"A: {response}\n")
-            
-            # Validate completion
-            if self.interview.validator.is_complete():
-                print("✓ Interview successfully completed!")
-                final = self.interview.finalize_interview()
-                return final
-            else:
-                remaining = self.interview.validator.get_remaining_questions()
-                print(f"✗ Interview incomplete! {remaining} questions remaining.")
-                return None
-    
-    # Run the system
-    ai_system = AIInterviewSystem()
-    results = ai_system.conduct_interview()
-    
-    if results:
-        print("\n" + "-" * 60)
-        print("Final Results:")
-        print(f"  Total Questions: {results['session_summary']['questions_asked']}")
-        print(f"  Total Responses: {len(results['responses'])}")
-        print(f"  Validation: {results['session_summary']['validation_status']}")
+def example_llm_interview() -> None:
+    """Example 6: a complete LLM-driven interview using the offline mock model."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 6: LLM interview (offline mock model)")
+    print("=" * 70)
+
+    interviewer = LLMInterviewer(
+        MockLLMClient(),
+        role="Backend Software Engineer",
+        skills=["Python", "APIs", "PostgreSQL"],
+    )
+
+    answers = iter(SAMPLE_ANSWERS)
+    result = interviewer.run(lambda question: next(answers, "No answer prepared."))
+    session = result["interview"]["session_summary"]
+
+    print(f"  Provider:   mock ({result['provider_model']})")
+    print(f"  Questions:  {session['questions_asked']}/{session['required_questions']}")
+    print(f"  Validation: {session['validation_status']}")
+    print(f"  Source:     {result['question_source']}")
+    print(f"  Score:      {result['evaluation']['overall_score']}/5")
+    print(f"  Summary:    {result['evaluation']['summary']}")
+
+    for item in result["evaluation"]["question_evaluations"]:
+        print(f"    Q{item['question_number']}: {item['score']}/5 - {item['feedback']}")
 
 
-if __name__ == "__main__":
-    # Run all examples
+def example_real_provider() -> None:
+    """Example 7: show how to connect to a real model (no request is made)."""
+    print("\n" + "=" * 70)
+    print("EXAMPLE 7: Connecting to a real LLM")
+    print("=" * 70)
+    print("  Set these environment variables, then use build_client(config):")
+    print("    export LLM_PROVIDER=openai        # or groq, openrouter, ollama, custom")
+    print("    export LLM_MODEL=gpt-4o-mini")
+    print("    export LLM_API_KEY=sk-...         # not needed for ollama")
+    print()
+    print("  from question_validator import LLMInterviewer")
+    print("  from question_validator.llm import LLMConfig, build_client")
+    print()
+    print("  config = LLMConfig.from_env()")
+    print("  interviewer = LLMInterviewer(build_client(config))")
+    print("  result = interviewer.run(lambda question: input(question))")
+
+    # Show the preset that would be used, without calling the provider.
+    print("\n  Available provider presets: openai, groq, openrouter, ollama, mock, custom")
+    print("  Default hosted model: gpt-4o-mini (OpenAI)")
+
+
+def main() -> int:
+    """Run every example and return a process exit code."""
     example_basic_usage()
     example_too_many_questions()
     example_interview_manager()
     example_validation_checks()
     example_error_handling()
-    example_real_world_integration()
-    
-    print("\n" + "=" * 60)
-    print("All examples completed successfully!")
-    print("=" * 60)
+    example_llm_interview()
+    example_real_provider()
+
+    print("\n" + "=" * 70)
+    print("All examples completed successfully.")
+    print("=" * 70)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
